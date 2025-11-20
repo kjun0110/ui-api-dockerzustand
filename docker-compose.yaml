@@ -1,0 +1,165 @@
+services:
+
+  db:
+    image: postgres:16-alpine
+    container_name: aifixr
+    environment:
+      - POSTGRES_DB=aifixrdb
+      - POSTGRES_USER=aifixr
+      - POSTGRES_PASSWORD=Aifixr0930!
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - spring-network
+
+  config-server:
+    build:
+      context: .
+      dockerfile: ./server/config/Dockerfile
+    container_name: config
+    ports:
+      - "8888:8888"
+    environment:
+      - SPRING_PROFILES_ACTIVE=native
+      - EUREKA_SERVER_URL=http://eureka:8761/eureka/
+    networks:
+      spring-network:
+        aliases:
+          - config.local
+
+  eureka-server:
+    build:
+      context: .
+      dockerfile: ./server/eureka/Dockerfile
+    container_name: eureka
+    ports:
+      - "8761:8761"
+    depends_on:
+      - config-server
+    networks:
+      spring-network:
+        aliases:
+          - eureka.local
+
+  discovery-server:
+    build:
+      context: .
+      dockerfile: ./server/discovery/Dockerfile
+    container_name: discovery
+    ports:
+      - "8080:8080"
+    depends_on:
+      - eureka-server
+      - config-server
+    environment:
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
+      - EUREKA_SERVER_URL=http://eureka:8761/eureka/
+    networks:
+      spring-network:
+        aliases:
+          - discovery.local
+
+  common-service:
+    build:
+      context: .
+      dockerfile: ./service/common/Dockerfile
+    container_name: common
+    ports:
+      - "8101:8080"
+    depends_on:
+      - eureka-server
+      - config-server
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
+      - EUREKA_SERVER_URL=http://eureka:8761/eureka/
+    networks:
+      spring-network:
+        aliases:
+          - common.local
+
+  governance-service:
+    build:
+      context: .
+      dockerfile: ./service/governance/Dockerfile
+    container_name: governance
+    ports:
+      - "8102:8080"
+    depends_on:
+      - eureka-server
+      - config-server
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
+      - EUREKA_SERVER_URL=http://eureka:8761/eureka/
+    networks:
+      spring-network:
+        aliases:
+          - governance.local
+
+  soccer-service:
+    build:
+      context: .
+      dockerfile: ./service/soccer/Dockerfile
+    container_name: soccer
+    ports:
+      - "8103:8080"
+    depends_on:
+      - db
+      - eureka-server
+      - config-server
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
+      - EUREKA_SERVER_URL=http://eureka:8761/eureka/
+    networks:
+      spring-network:
+        aliases:
+          - soccer.local
+
+  user-service:
+    build:
+      context: .
+      dockerfile: ./service/user/Dockerfile
+    container_name: user
+    ports:
+      - "8104:8080"
+    depends_on:
+      - eureka-server
+      - config-server
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
+      - EUREKA_SERVER_URL=http://eureka:8761/eureka/
+    networks:
+      spring-network:
+        aliases:
+          - user.local
+
+  ui-server:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ui-server
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_TELEMETRY_DISABLED=1
+      - NEXT_PUBLIC_API_URL=http://discovery:8080
+    depends_on:
+      - discovery-server
+    restart: unless-stopped
+    networks:
+      spring-network:
+        aliases:
+          - ui.local
+
+networks:
+  spring-network:
+    driver: bridge
+
+volumes:
+  postgres-data:

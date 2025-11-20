@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: discovery
+  cloud:
+    gateway:
+      routes:
+        - id: soccer-service
+          uri: lb://soccer
+          predicates:
+            - Path=/api/soccer/**
+          filters:
+            - StripPrefix=2
+        - id: user-service
+          uri: lb://user
+          predicates:
+            - Path=/api/user/**
+          filters:
+            - StripPrefix=1
+        - id: common-service
+          uri: lb://common
+          predicates:
+            - Path=/api/common/**
+          filters:
+            - StripPrefix=1
+        - id: governance-service
+          uri: lb://governance
+          predicates:
+            - Path=/api/ governance/**
+          filters:
+            - StripPrefix=1
+
+logging:
+  level:
+    root: INFO
+    org.springframework.cloud.gateway: DEBUG
+    org.springframework.web: INFO
+    reactor.netty: INFO
+    site.aifixr.discovery: DEBUG
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://eureka-server:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
